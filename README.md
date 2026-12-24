@@ -1,74 +1,61 @@
 # AgentBoard
 
-AgentBoard is a collaborative workspace for teams coordinating tasks and local coding agents. Read the [product brief](docs/product.md), [architecture](docs/ARCHITECTURE.md), [interface contracts](docs/INTERFACES.md), and [approved implementation roadmap](docs/PLAN.md).
+AgentBoard is a shared workspace for small teams to discuss work, record decisions, assign tasks, and coordinate local coding agents. The MVP has a FastAPI backend, a Next.js web app, a TypeScript bridge inside a VS Code extension, and GitHub repository linking.
 
-## Repository layout
+## What works
 
-- `apps/api/`: FastAPI modular monolith.
-- `apps/web/`: Next.js App Router frontend.
-- `apps/local-bridge/`: reserved local companion-process boundary; language is not selected.
-- `apps/vscode-extension/`: reserved VS Code approval and session-linking boundary.
-- `contracts/openapi.yaml`: partial HTTP contract; identity/team routes are implemented and later product routes are proposals.
-- `docs/`: product, architecture, interfaces, roadmap, and progress.
+- OIDC sign-in, teams, invitations, project membership, and GitHub repository linking (with provider configuration).
+- Project discussions, recorded decisions, task creation/assignment, task revisions, and activity updates.
+- Bridge pairing from the board, VS Code task review and approval, local Codex start after server approval, repository observation, isolated task worktrees, and progress/blocker reporting.
+- Explicit Codex session linking for transcript uploads, private artifact reads, human-confirmed branch publishing, and board-side pull request creation.
 
-## Local development
+Tasks are created and scoped by humans. The MVP does not include an AI brainstorming participant, automatic agent-to-agent approval, or phone approval. Codex app-server support is experimental.
 
-### Prerequisites
+## Run locally
 
-- Node.js 20.9 or newer and npm.
-- Python 3.11 or newer.
-- Docker Compose for local PostgreSQL.
-
-### Start PostgreSQL
-
-Copy `.env.example` to `.env`, then start the local database:
+The API currently expects PostgreSQL. **Persistent SQLite is not wired into app startup or Alembic migrations**; SQLite is used for automated tests only. Start the provided local database first:
 
 ```sh
+cp .env.example .env
 docker compose up -d db
 ```
 
-The Compose service binds PostgreSQL to `127.0.0.1` and uses development-only credentials from `.env`. Never reuse those credentials outside local development.
-
-### Start the API
+Install and start the API:
 
 ```sh
 cd apps/api
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
+alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
-The API exposes health, identity/team, and GitHub repository linking routes under `/api/v1`. Apply database migrations with `alembic upgrade head` before using them. To enable sign-in, set `OIDC_DISCOVERY_URL`, `OIDC_CLIENT_ID`, and `OIDC_CLIENT_SECRET` in `.env`, and register `http://localhost:8000/api/v1/auth/callback` as the provider callback. The provider remains configurable; no identity vendor is selected.
-
-For GitHub linking, configure `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_APP_PRIVATE_KEY`. Register `http://localhost:8000/api/v1/github/app/callback` as the GitHub App callback and enable user authorization during installation. Request repository Metadata read access only. Do not commit the private key or other credentials.
-
-### Start the web app
-
-From the repository root:
+Configure OIDC and GitHub App values in the root `.env` to use sign-in and repository linking. Start the web app from the repository root:
 
 ```sh
-npm ci
+npm install
 npm run dev:web
 ```
 
-The Next.js workspace entry is available at `http://localhost:3000`. Set `WEB_ORIGIN` to the frontend origin and use `NEXT_PUBLIC_API_BASE_URL` if the API is not at `http://localhost:8000`.
+The web app runs at `http://localhost:3000`; the API runs at `http://localhost:8000`.
 
-## Checks
-
-From the repository root:
+## Verify
 
 ```sh
 npm run typecheck:web
 npm run build:web
+npm test --prefix apps/local-bridge
+npm test --prefix apps/vscode-extension
 ```
 
-For backend checks after installing the API development extras:
+From `apps/api`, run `./.venv/bin/pytest` and `./.venv/bin/ruff check .`. The current local suite passes: 30 API tests, 16 bridge tests, 3 VS Code test files, web typecheck/build, and Ruff. Live provider, PostgreSQL, browser, storage, and Codex end-to-end checks remain to be done.
 
-```sh
-cd apps/api
-python -m ruff check .
-python -m pytest
-```
+## Project docs
 
-Task, discussion, bridge, activity, and artifact operations in the contract remain proposals. Do not treat them as implemented endpoints.
+- [Product requirements](docs/product.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [API and agent contracts](docs/INTERFACES.md)
+- [Implementation roadmap and status](docs/PLAN.md) and [progress](docs/PROGRESS.md)
+- [Project overview](PROJECT_OVERVIEW.md)
+- [Deployment guide](docs/deployment.md) and [Supabase guide](docs/supabase.md)

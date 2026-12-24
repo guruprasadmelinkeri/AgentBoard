@@ -10,7 +10,7 @@ Sign in through a configured OIDC provider, create teams, invite teammates, and 
 
 ### Discussion, Decisions, and Tasks
 
-Project members can post to paginated discussion threads and record durable decisions, including supersession links. Project leads scope tasks, assign an individual owner, choose relevant context, and move tasks through valid states. Task edits use revisions to reject stale changes. Activity and realtime updates keep the project board current.
+Project members can brainstorm in paginated discussion threads and record durable decisions, including supersession links. Project leads manually create and scope tasks, assign an individual owner, choose relevant context, and move tasks through valid states. Task edits use revisions to reject stale changes. Activity and realtime updates keep the project board current. Task creation is human-driven; an AI brainstorming participant is not implemented.
 
 ### VS Code and Local Repository Flow
 
@@ -23,6 +23,8 @@ Use **Link Codex Session** to explicitly enable transcript upload. Only output r
 ## How It Works
 
 The API stores identity, project, task, approval, discussion, activity, bridge, and artifact metadata in PostgreSQL. State changes and activity events are committed together. Clients replay durable events by cursor and use WebSockets for live updates. The extension uses an outbound authenticated bridge transport; the server cannot open local ports or issue remote shell commands. Large transcript content is stored in private filesystem development storage or S3-compatible storage, not in database rows.
+
+The running API currently expects PostgreSQL. SQLite is used by automated tests with temporary in-memory databases; persistent SQLite startup and migrations are not integrated. Until PostgreSQL is available, the full app cannot use SQLite as a drop-in local database.
 
 ## Run and Verify Locally
 
