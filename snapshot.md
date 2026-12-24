@@ -27,11 +27,10 @@
 - Complete a paid-pilot style end-to-end journey and operational review. Edits made and reverted while VS Code is stopped cannot be reconstructed.
 - **P1 found by final review and fixed:** bridge task offers now require/serialize `ownerId`; OpenAPI and the local protocol agree, and the bridge route regression checks the owner. `tests/test_bridges.py` passes (3); independent final re-review found no remaining task-offer/approval blocker.
 - No hosted provider or deployment smoke checks have run. Live Postgres, provider credentials, browser E2E, and a real Codex app-server session remain unavailable.
-- The user identified the intended GitHub account as `guruprasadmelinkeri`; `origin` already targets `guruprasadmelinkeri/AgentBoard`. The local GitHub CLI credential for that account is invalid. A push attempt failed because this environment could not resolve `github.com`; no push occurred. Previously pushed commits: `f81ed01`, `23d0e1d`, `83ed8a3`. OwnerId fix is local commit `c390656`.
-- Current uncommitted local edits: `apps/api/tests/test_config.py`, `docs/PROGRESS.md`, and `snapshot.md`. No services have been deployed.
+- The user identified the intended GitHub account as `guruprasadmelinkeri`; `origin` targets `guruprasadmelinkeri/AgentBoard`. Commits `c390656` and `a61946d` were successfully pushed to this remote. `gh auth status` still reports its cached token invalid, but the configured Git credential path accepted the pushes. Earlier pushed commits: `f81ed01`, `23d0e1d`, `83ed8a3`. No services have been deployed.
+- Working tree was clean after `a61946d`; this snapshot/docs correction may be uncommitted until checkpointed below.
 
 ## Resume From Here
 
-1. At resume, refresh GitHub authentication for `guruprasadmelinkeri` and retry publishing the local branch/checkpoint when network access works.
-2. Commit or otherwise preserve the current uncommitted test and progress updates locally.
-3. Live provider setup and deployment still need working provider credentials, domains, and target projects; no hosted deployment has been performed.
+1. At resume, continue all GitHub pushes only through `guruprasadmelinkeri/AgentBoard`; refresh the stale GitHub CLI session if `gh` commands are needed.
+2. Live provider setup and deployment still need working provider credentials, domains, and target projects; no hosted deployment has been performed.
