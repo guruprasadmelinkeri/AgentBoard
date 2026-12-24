@@ -15,3 +15,11 @@ def test_database_url_has_a_local_development_default() -> None:
 
     assert settings.database_url.startswith("postgresql+asyncpg://")
     assert "localhost:5432/agentboard" in settings.database_url
+
+
+def test_supabase_storage_can_disable_server_side_encryption(monkeypatch) -> None:
+    monkeypatch.setenv("AGENTBOARD_ARTIFACT_SSE", "")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.artifact_server_side_encryption == ""
