@@ -105,15 +105,19 @@ export class TaskWorktreeManager {
         }
         await this.assertWorktree(targetPath, branch);
         const marker = await this.readMarker(markerPath);
-        if (!markersMatch(marker, task, branch)) {
-          throw new Error("existing task worktree metadata does not match current task owner, project, or revision");
+        if (!markerIdentityMatches(marker, task, branch) || marker.revision > task.revision) {
+          throw new Error("existing task worktree metadata is stale or belongs to a different owner/project");
+        }
+        if (marker.revision < task.revision) {
+          this.invalidateConfirmations(task.id);
+          await this.writeMarker(markerPath, markerFor(task, branch));
         }
         return this.asWorktree(task, branch, targetPath, true);
       }
 
       const oldMarker = await this.tryReadMarker(markerPath);
-      if (oldMarker && !markersMatch(oldMarker, task, branch)) {
-        throw new Error("task metadata conflicts with the requested owner, project, or revision");
+      if (oldMarker && (!markerIdentityMatches(oldMarker, task, branch) || oldMarker.revision > task.revision)) {
+        throw new Error("task metadata is stale or conflicts with the requested owner/project");
       }
       const branchExists = await this.branchExists(branch);
       if (branchExists) {
@@ -124,14 +128,8 @@ export class TaskWorktreeManager {
       exists = await existsNoFollow(targetPath);
       if (!exists) throw new Error("Git did not create the expected task worktree");
       await this.assertWorktree(targetPath, branch);
-      await this.writeMarker(markerPath, {
-        version: 1,
-        taskId: task.id,
-        projectId: task.projectId,
-        ownerId: task.ownerId,
-        revision: task.revision,
-        branch,
-      });
+      if (oldMarker && oldMarker.revision < task.revision) this.invalidateConfirmations(task.id);
+      await this.writeMarker(markerPath, markerFor(task, branch));
       return this.asWorktree(task, branch, targetPath, branchExists);
     });
   }
@@ -146,8 +144,8 @@ export class TaskWorktreeManager {
       await this.assertManagedPath(targetPath);
       await this.assertWorktree(targetPath, branchFor(task.id));
       const marker = await this.readMarker(this.markerPath(task.id));
-      if (!markersMatch(marker, task, branchFor(task.id))) {
-        throw new Error("task worktree metadata does not match the cleanup task revision");
+      if (!markerIdentityMatches(marker, task, branchFor(task.id)) || marker.revision > task.revision) {
+        throw new Error("task worktree metadata is stale or belongs to a different owner/project");
       }
       const status = await this.git(targetPath, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
       if (status.stdout.length > 0) {
@@ -424,6 +422,12 @@ export class TaskWorktreeManager {
     }
   }
 
+  private invalidateConfirmations(taskId: string): void {
+    for (const [token, state] of this.confirmations) {
+      if (state.task.id === taskId) this.confirmations.delete(token);
+    }
+  }
+
   private markerPath(taskId: string): string {
     return join(this.managedRoot!, ".metadata", `${taskId}.json`);
   }
@@ -456,15 +460,25 @@ function branchFor(taskId: string): string {
   return `agentboard/task-${taskId}`;
 }
 
-function markersMatch(marker: TaskMarker, task: TaskExecutionTarget, branch: string): boolean {
+function markerIdentityMatches(marker: TaskMarker, task: TaskExecutionTarget, branch: string): boolean {
   return (
     marker.version === 1 &&
     marker.taskId === task.id &&
     marker.projectId === task.projectId &&
     marker.ownerId === task.ownerId &&
-    marker.revision === task.revision &&
     marker.branch === branch
   );
+}
+
+function markerFor(task: TaskExecutionTarget, branch: string): TaskMarker {
+  return {
+    version: 1,
+    taskId: task.id,
+    projectId: task.projectId,
+    ownerId: task.ownerId,
+    revision: task.revision,
+    branch,
+  };
 }
 
 function sameTask(a: TaskExecutionTarget, b: TaskExecutionTarget): boolean {

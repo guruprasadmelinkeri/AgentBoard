@@ -1,0 +1,1158 @@
+openapi: 3.1.0
+info:
+  title: AgentBoard API
+  version: 0.1.0-draft
+  description: >-
+    Core collaboration, task, bridge, and approval routes are implemented. Repository observation,
+    GitHub pull requests, and artifact workflows are in progress.
+servers:
+  - url: http://localhost:8000
+paths:
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      summary: Check API liveness
+      responses:
+        '200':
+          description: API process is running
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+  /api/v1/auth/login:
+    get:
+      operationId: beginLogin
+      x-status: implemented
+      summary: Begin login with the configured OIDC provider
+      responses:
+        '302': { description: Redirect to configured identity provider }
+  /api/v1/auth/callback:
+    get:
+      operationId: completeLogin
+      x-status: implemented
+      summary: Complete the configured OIDC authorization flow
+      parameters:
+        - { name: code, in: query, required: true, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+      responses:
+        '303': { description: Establish secure session and redirect to workspace }
+        '400': { description: Invalid or expired authorization response }
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      x-status: implemented
+      summary: Revoke the current application session
+      security: [{ sessionCookie: [] }]
+      responses:
+        '204': { description: Session ended }
+  /api/v1/auth/me:
+    get:
+      operationId: getCurrentUser
+      x-status: implemented
+      summary: Return the authenticated application user
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { description: Authentication required }
+  /api/v1/teams:
+    get:
+      operationId: listTeams
+      x-status: implemented
+      summary: List the current user's teams
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Teams the current user belongs to
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Team' } }
+    post:
+      operationId: createTeam
+      x-status: implemented
+      summary: Create a team with the current user as owner
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string, minLength: 1 } } }
+      responses:
+        '201':
+          description: Created team
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Team' }
+  /api/v1/teams/{team_id}/projects:
+    get:
+      operationId: listTeamProjects
+      x-status: implemented
+      summary: List projects in a team the current user belongs to
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: team_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Projects
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Project' } }
+        '403': { description: User is not a member of this team }
+  /api/v1/teams/{team_id}/invitations:
+    post:
+      operationId: createTeamInvitation
+      x-status: implemented
+      summary: Create a one-use invitation for a team member
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: team_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201':
+          description: One-use invitation token; share it with the intended teammate
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamInvitation' }
+        '403': { description: Owner or admin membership required }
+  /api/v1/team-invitations/accept:
+    post:
+      operationId: acceptTeamInvitation
+      x-status: implemented
+      summary: Join a team with a one-use invitation token
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 32, maxLength: 128 }
+      responses:
+        '200':
+          description: Joined team
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Team' }
+        '404': { description: Invitation is invalid, expired, or already used }
+  /api/v1/teams/{team_id}/github/install:
+    get:
+      operationId: beginGitHubAppInstallation
+      x-status: implemented
+      summary: Begin installing the AgentBoard GitHub App for a team
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: team_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '302': { description: Redirect to GitHub App installation and user authorization }
+        '403': { description: Owner or admin membership required }
+  /api/v1/github/app/callback:
+    get:
+      operationId: completeGitHubAppInstallation
+      x-status: implemented
+      summary: Verify GitHub installation association and complete team linking
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+        - { name: installation_id, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: setup_action, in: query, required: false, schema: { type: string } }
+      responses:
+        '303': { description: Verified installation linked to the initiating team }
+        '400': { description: Invalid state or installation association }
+        '409': { description: GitHub installation request is awaiting account administrator approval }
+  /api/v1/teams/{team_id}/github/repositories:
+    get:
+      operationId: listGitHubRepositories
+      x-status: implemented
+      summary: List repositories accessible to the team's GitHub App installation
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: team_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Accessible repositories
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/GitHubRepository' } }
+        '403': { description: Team membership required }
+        '404': { description: GitHub App installation is not connected }
+  /api/v1/teams/{team_id}/github/repositories/{repository_id}/link:
+    post:
+      operationId: linkGitHubRepository
+      x-status: implemented
+      summary: Create a project for an existing repository accessible to the team installation
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: team_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: repository_id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '201':
+          description: Repository linked to a new project
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkedRepository' }
+        '403': { description: Owner or admin membership required }
+        '409': { description: Repository is already linked to a project }
+        '404': { description: Repository is not accessible to the installation }
+  /api/v1/projects/{project_id}/repository:
+    get:
+      operationId: getProjectRepository
+      x-status: implemented
+      summary: Read linked repository metadata and current access status
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: project_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Repository link status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkedRepository' }
+        '403': { description: Project membership required }
+  /api/v1/projects/{projectId}/members:
+    get:
+      operationId: listProjectMembers
+      x-status: implemented
+      summary: List current project members eligible for task assignment
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+      responses:
+        '200':
+          description: Current project members
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ProjectMember' } }
+        '403': { description: Project membership required }
+  /api/v1/projects/{projectId}/tasks:
+    get:
+      operationId: listProjectTasks
+      x-status: implemented
+      summary: List tasks visible to the authenticated project member
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 100 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: Paginated project tasks
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskPage' }
+        '403': { description: Project membership required }
+    post:
+      operationId: createTask
+      x-status: implemented
+      summary: Create a draft task
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskDraft' }
+      responses:
+        '201':
+          description: Draft task
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+        '403': { description: Task management permission required }
+  /api/v1/tasks/{taskId}:
+    get:
+      operationId: getTask
+      x-status: implemented
+      summary: Read a task within its project access boundary
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: taskId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Task, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '403': { description: Project membership required }
+        '404': { description: Task not found }
+    patch:
+      operationId: updateTask
+      x-status: implemented
+      summary: Update task scope or owner with optimistic revision checking
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: taskId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskUpdate' }
+      responses:
+        '200': { description: Updated task, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '409': { description: expectedRevision is stale }
+        '403': { description: Task management permission required }
+  /api/v1/tasks/{taskId}/transition:
+    post:
+      operationId: transitionTask
+      x-status: implemented
+      summary: Change task status using an expected revision
+      description: Module 6 cannot transition to InProgress; Module 9 approval controls that transition.
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: taskId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, expectedRevision]
+              properties:
+                status: { $ref: '#/components/schemas/TaskStatus' }
+                expectedRevision: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Updated task, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '409': { description: Stale revision or invalid transition }
+  /api/v1/tasks/{taskId}/context:
+    get:
+      operationId: getTaskContext
+      x-status: implemented
+      summary: Read the task and only its selected discussion and decision context
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: taskId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Bounded selected context bundle, content: { application/json: { schema: { $ref: '#/components/schemas/TaskContext' } } } }
+        '403': { description: Project membership required }
+    put:
+      operationId: updateTaskContext
+      x-status: implemented
+      summary: Replace selected same-project context references
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: taskId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision, decisionIds, threadIds]
+              properties:
+                expectedRevision: { type: integer, minimum: 1 }
+                decisionIds: { type: array, maxItems: 10, items: { type: string, format: uuid } }
+                threadIds: { type: array, maxItems: 5, items: { type: string, format: uuid } }
+      responses:
+        '200': { description: Updated task, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '409': { description: expectedRevision is stale }
+        '422': { description: A reference belongs to another project }
+  /api/v1/tasks/{taskId}/threads:
+    get:
+      operationId: listTaskThreads
+      x-status: implemented
+      summary: List task-linked discussion threads
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: taskId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Task threads, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DiscussionThread' } } } } }
+    post:
+      operationId: createTaskThread
+      x-status: implemented
+      summary: Create a discussion thread linked to a task
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: taskId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [title], properties: { title: { type: string, minLength: 1, maxLength: 200 } } }
+      responses:
+        '201': { description: Task-linked thread, content: { application/json: { schema: { $ref: '#/components/schemas/DiscussionThread' } } } }
+  /api/v1/projects/{project_id}/tasks/{task_id}/pull-request:
+    post:
+      operationId: createTaskPullRequest
+      x-status: implemented
+      summary: Create or return a pull request for an already-pushed task branch
+      description: >-
+        The authenticated task owner or project lead supplies a branch that the local user already
+        pushed. The server creates or reuses a PR against the linked repository's default branch.
+        AgentBoard never commits, pushes, or merges.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: project_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskPullRequestInput' }
+      responses:
+        '200': { description: Pull request created or reused, content: { application/json: { schema: { $ref: '#/components/schemas/TaskPullRequest' } } } }
+        '403': { description: Project access or task owner/lead permission required }
+        '409': { description: Stale task revision, invalid task state, or GitHub permission unavailable }
+        '422': { description: Invalid branch or GitHub rejected the pull request }
+        '503': { description: GitHub service is unavailable }
+  /api/v1/bridges/{bridgeId}/tasks/{taskId}/approval:
+    post:
+      operationId: approveTaskStart
+      x-status: implemented
+      summary: Record the bridge owner's approval and start the current task revision
+      description: >-
+        The bridge credential identifies the owner. The server checks that the bridge is active,
+        belongs to the assigned owner and project, and that the task is still awaiting approval at
+        taskRevision. Approval and transition to InProgress are committed atomically before the
+        bridge starts local agent execution.
+      security: [{ bridgeToken: [] }]
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: bridgeId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskRevision]
+              properties:
+                taskRevision: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Approval and InProgress transition committed, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '401': { description: Bridge credential is missing, invalid, or revoked }
+        '403': { description: Task is not assigned to this bridge owner and project }
+        '409': { description: Task is stale, already approved, or no longer awaiting approval }
+  /api/v1/bridges/{bridgeId}/tasks/{taskId}/execution-start-failed:
+    post:
+      operationId: reportTaskExecutionStartFailure
+      x-status: implemented
+      summary: Requeue a task when local Codex startup failed before a turn began
+      description: >-
+        The bridge can report a confirmed local startup failure for its approved current revision.
+        The server checks the matching approval, then returns the task to AwaitingApproval and
+        records activity so the owner can review and approve a fresh revision.
+      security: [{ bridgeToken: [] }]
+      parameters:
+        - { name: bridgeId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskRevision, summary]
+              properties:
+                taskRevision: { type: integer, minimum: 1, description: Current task revision returned by successful approval }
+                summary: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200': { description: Task is queued for a fresh owner approval, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '401': { description: Bridge credential is invalid or revoked }
+        '403': { description: Task is not assigned to this bridge owner and project }
+        '409': { description: Task revision/status does not match a recorded approval }
+  /api/v1/activity:
+    get:
+      operationId: listActivity
+      x-status: implemented
+      summary: Replay a page of durable project activity after a cursor
+      description: >-
+        Requires an authenticated session and current project membership. Cursors are opaque,
+        project-scoped positions in the append-only event log. Events are returned in ascending
+        sequence order. The PostgreSQL event log is the durable replay source; no external broker
+        is required.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: projectId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: after
+          in: query
+          required: false
+          description: Opaque cursor returned as nextCursor by an earlier page for this project.
+          schema: { type: string, minLength: 1 }
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of events to return.
+          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+      responses:
+        '200':
+          description: Ordered activity page; nextCursor resumes after the final returned event.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor, hasMore]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ActivityEvent' }
+                  nextCursor:
+                    type: [string, 'null']
+                    description: Null when the page is empty; otherwise the cursor after its final event.
+                  hasMore: { type: boolean, description: Whether more events exist after this page. }
+        '400': { description: Cursor is malformed or belongs to another project }
+        '401': { description: Authentication required }
+        '403': { description: Current user is not a project member }
+        '404': { description: Project does not exist }
+  /api/v1/projects/{projectId}/threads:
+    get:
+      operationId: listProjectThreads
+      x-status: implemented
+      summary: List project discussion threads
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - name: limit
+          in: query
+          description: Maximum page size; newest threads are listed first with stable ID tie-breaking.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+        - name: offset
+          in: query
+          description: Number of earlier items to skip; pass nextOffset from the previous response.
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200': { description: Project thread page, content: { application/json: { schema: { $ref: '#/components/schemas/DiscussionThreadPage' } } } }
+        '403': { description: Current user is not a project member }
+    post:
+      operationId: createProjectThread
+      x-status: implemented
+      summary: Create an append-only project discussion thread
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties: { title: { type: string, minLength: 1, maxLength: 200 } }
+      responses:
+        '201': { description: Thread and discussion.thread_created activity event recorded atomically, content: { application/json: { schema: { $ref: '#/components/schemas/DiscussionThread' } } } }
+        '403': { description: Current user is not a project member }
+  /api/v1/threads/{threadId}/messages:
+    get:
+      operationId: listThreadMessages
+      x-status: implemented
+      summary: List messages in a project thread
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: limit
+          in: query
+          description: Maximum page size; the newest page is returned chronologically.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+        - name: offset
+          in: query
+          description: Number of earlier items to skip; pass nextOffset from the previous response.
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200': { description: Thread message page, content: { application/json: { schema: { $ref: '#/components/schemas/DiscussionMessagePage' } } } }
+        '403': { description: Current user is not a member of the thread's project }
+        '404': { description: Thread not found }
+    post:
+      operationId: createThreadMessage
+      x-status: implemented
+      summary: Append a message to a project thread
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties: { body: { type: string, minLength: 1, maxLength: 10000 } }
+      responses:
+        '201': { description: Message and discussion.message activity event recorded atomically, content: { application/json: { schema: { $ref: '#/components/schemas/DiscussionMessage' } } } }
+        '403': { description: Current user is not a member of the thread's project }
+        '404': { description: Thread not found }
+  /api/v1/projects/{projectId}/decisions:
+    get:
+      operationId: listProjectDecisions
+      x-status: implemented
+      summary: List project decisions
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - name: limit
+          in: query
+          description: Maximum page size; newest decisions are listed first with stable ID tie-breaking.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+        - name: offset
+          in: query
+          description: Number of earlier items to skip; pass nextOffset from the previous response.
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200': { description: Decision page, content: { application/json: { schema: { $ref: '#/components/schemas/DecisionPage' } } } }
+        '403': { description: Current user is not a project member }
+    post:
+      operationId: recordProjectDecision
+      x-status: implemented
+      summary: Append a durable project decision
+      description: A superseded decision remains in history; the replacement must belong to the same project.
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, decision]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+                decision: { type: string, minLength: 1, maxLength: 10000 }
+                rationale: { type: [string, 'null'], maxLength: 10000 }
+                supersedesId: { type: [string, 'null'], format: uuid }
+      responses:
+        '201': { description: Decision and decision.recorded activity event recorded atomically, content: { application/json: { schema: { $ref: '#/components/schemas/Decision' } } } }
+        '403': { description: Current user is not a project member }
+        '422': { description: Superseded decision does not belong to this project }
+  /api/v1/projects/{projectId}/bridges:
+    post:
+      operationId: pairBridge
+      x-status: implemented
+      summary: Pair an outbound local bridge with the current project
+      description: The bridge credential is returned once and only its hash is stored.
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, protocolVersion]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 120 }
+                protocolVersion: { type: string, const: '1' }
+      responses:
+        '201':
+          description: Paired bridge and one-time project/member bearer credential
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, projectId, memberId, name, protocolVersion, credential]
+                properties:
+                  id: { type: string, format: uuid }
+                  projectId: { type: string, format: uuid }
+                  memberId: { type: string, format: uuid }
+                  name: { type: string }
+                  protocolVersion: { type: string }
+                  credential: { type: string, writeOnly: true }
+        '403': { description: Project membership required }
+        '426': { description: Unsupported bridge protocol version }
+    get:
+      operationId: listProjectBridges
+      x-status: implemented
+      summary: List project bridge status without credentials
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+      responses:
+        '200':
+          description: Project bridge status
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, projectId, memberId, name, protocolVersion, lastSeenAt, revokedAt]
+                  properties:
+                    id: { type: string, format: uuid }
+                    projectId: { type: string, format: uuid }
+                    memberId: { type: string, format: uuid }
+                    name: { type: string }
+                    protocolVersion: { type: string }
+                    lastSeenAt: { type: [string, 'null'], format: date-time }
+                    revokedAt: { type: [string, 'null'], format: date-time }
+        '403': { description: Project membership required }
+  /api/v1/bridges/{bridgeId}:
+    delete:
+      operationId: revokeBridge
+      x-status: implemented
+      summary: Revoke a bridge credential
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: bridgeId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '204': { description: Bridge credential revoked }
+        '403': { description: Bridge owner or project lead required }
+        '404': { description: Bridge not found }
+  /api/v1/bridges/{bridgeId}/heartbeat:
+    post:
+      operationId: bridgeHeartbeat
+      x-status: implemented
+      summary: Refresh bridge connection status
+      security: [{ bridgeToken: [] }]
+      parameters: [{ name: bridgeId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [protocolVersion]
+              properties:
+                protocolVersion: { type: string }
+                lastCursor: { type: [string, 'null'], maxLength: 512 }
+      responses:
+        '200': { description: Heartbeat accepted }
+        '401': { description: Bridge credential is invalid or revoked }
+        '426': { description: Protocol version mismatch }
+  /api/v1/bridges/{bridgeId}/tasks:
+    get:
+      operationId: bridgeTaskOffers
+      x-status: implemented
+      summary: Poll tasks awaiting this bridge owner's approval
+      security: [{ bridgeToken: [] }]
+      parameters: [{ name: bridgeId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          description: Tasks assigned to this bridge owner that await approval
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, projectId, title, goal, acceptanceCriteria, status, revision, decisions, threads]
+                  properties:
+                    id: { type: string, format: uuid }
+                    projectId: { type: string, format: uuid }
+                    title: { type: string }
+                    goal: { type: string }
+                    acceptanceCriteria: { type: string }
+                    status: { $ref: '#/components/schemas/TaskStatus' }
+                    revision: { type: integer, minimum: 1 }
+                    decisions:
+                      type: array
+                      maxItems: 10
+                      items: { $ref: '#/components/schemas/TaskContextDecision' }
+                    threads:
+                      type: array
+                      maxItems: 5
+                      items: { $ref: '#/components/schemas/TaskContextThread' }
+        '401': { description: Bridge credential is invalid or revoked }
+  /api/v1/bridges/{bridgeId}/tasks/{taskId}:
+    get:
+      operationId: getBridgeTaskState
+      x-status: implemented
+      summary: Revalidate current task ownership, status, and revision during local execution
+      security: [{ bridgeToken: [] }]
+      parameters:
+        - { name: bridgeId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Current bridge-visible task state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, projectId, ownerId, status, revision]
+                properties:
+                  id: { type: string, format: uuid }
+                  projectId: { type: string, format: uuid }
+                  ownerId: { type: [string, 'null'], format: uuid }
+                  status: { $ref: '#/components/schemas/TaskStatus' }
+                  revision: { type: integer, minimum: 1 }
+        '401': { description: Bridge credential is invalid or revoked }
+        '403': { description: Task is not currently assigned to this bridge owner/project }
+        '404': { description: Task not found }
+  /api/v1/bridges/{bridgeId}/events:
+    post:
+      operationId: ingestBridgeEvent
+      x-status: implemented
+      summary: Idempotently ingest an event from an authenticated bridge
+      description: >-
+        Requires a revocable bridge credential scoped to the member and project. eventId is the
+        bridge-generated idempotency key. Repeated submissions with the same eventId and identical
+        content return the original event and sequence; reusing it with different content is rejected.
+        The event is committed to the PostgreSQL durable log before it is acknowledged or broadcast.
+      security: [{ bridgeToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BridgeEventInput' }
+      responses:
+        '200':
+          description: Event accepted or already recorded; duplicate submissions return the original cursor.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActivityAppendReceipt' }
+        '409': { description: eventId was reused with different event content }
+        '401': { description: Bridge credential is missing or invalid }
+        '403': { description: Bridge is not currently authorized for this project }
+  /api/v1/bridges/{bridgeId}/sessions/link:
+    post:
+      operationId: linkCodexSession
+      x-status: implemented
+      summary: Explicitly link a local Codex session for transcript capture
+      security: [{ bridgeToken: [] }]
+      parameters: [{ name: bridgeId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionLinkInput' }
+      responses:
+        '201': { description: Session link recorded, content: { application/json: { schema: { $ref: '#/components/schemas/LinkedSession' } } } }
+        '401': { description: Bridge credential is invalid or revoked }
+        '403': { description: Task is outside the bridge owner's project assignment }
+  /api/v1/bridges/{bridgeId}/sessions/unlink:
+    post:
+      operationId: unlinkCodexSession
+      x-status: implemented
+      summary: Stop future transcript uploads for an explicitly linked session
+      security: [{ bridgeToken: [] }]
+      parameters: [{ name: bridgeId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId]
+              properties:
+                sessionId: { type: string, minLength: 1, maxLength: 240 }
+      responses:
+        '204': { description: Session unlinked; already-unlinked requests are idempotent }
+        '401': { description: Bridge credential is invalid or revoked }
+  /api/v1/bridges/{bridgeId}/artifacts:
+    post:
+      operationId: uploadBridgeArtifact
+      x-status: implemented
+      summary: Upload an authorized private transcript or redacted diff artifact
+      description: Transcript upload requires a currently active explicit session link. Content is limited to 5 MB.
+      security: [{ bridgeToken: [] }]
+      parameters: [{ name: bridgeId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ArtifactUpload' }
+      responses:
+        '201': { description: Artifact stored privately, content: { application/json: { schema: { $ref: '#/components/schemas/Artifact' } } } }
+        '401': { description: Bridge credential is invalid or revoked }
+        '403': { description: Transcript is not linked or task is not assigned to bridge owner }
+        '409': { description: Artifact event ID reused for different content }
+        '413': { description: Artifact exceeds 5 MB }
+  /api/v1/artifacts/{artifactId}:
+    get:
+      operationId: readProjectArtifact
+      x-status: implemented
+      summary: Read a private artifact after checking current project membership
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: artifactId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          description: Artifact bytes with private no-store cache headers
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '403': { description: Current project membership required }
+        '404': { description: Artifact not found }
+        '410': { description: Artifact content is unavailable }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: agentboard_session
+    bridgeToken:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    User:
+      type: object
+      required: [id, email, displayName]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        displayName: { type: string }
+    Team:
+      type: object
+      required: [id, name, role]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        role: { type: string, enum: [owner, admin, member] }
+    Project:
+      type: object
+      required: [id, teamId, name]
+      properties:
+        id: { type: string, format: uuid }
+        teamId: { type: string, format: uuid }
+        name: { type: string }
+    TeamInvitation:
+      type: object
+      required: [token, expiresAt]
+      properties:
+        token: { type: string }
+        expiresAt: { type: string, format: date-time }
+    GitHubRepository:
+      type: object
+      required: [id, fullName, defaultBranch]
+      properties:
+        id: { type: integer, minimum: 1 }
+        fullName: { type: string }
+        defaultBranch: { type: string }
+    LinkedRepository:
+      allOf:
+        - $ref: '#/components/schemas/GitHubRepository'
+        - type: object
+          required: [projectId, status]
+          properties:
+            projectId: { type: string, format: uuid }
+            status: { type: string, enum: [connected, access_revoked, unavailable] }
+    TaskStatus:
+      type: string
+      enum: [Draft, Ready, AwaitingApproval, InProgress, NeedsInput, Review, Done, Cancelled]
+    TaskDraft:
+      type: object
+      description: Project and its owning team are derived from the projectId path parameter.
+      required: [title, goal, acceptanceCriteria]
+      properties:
+        title: { type: string, minLength: 1 }
+        goal: { type: string, minLength: 1, maxLength: 10000 }
+        acceptanceCriteria: { type: string, minLength: 1, maxLength: 10000 }
+        ownerId: { type: [string, 'null'], format: uuid }
+    TaskUpdate:
+      type: object
+      required: [expectedRevision]
+      properties:
+        expectedRevision: { type: integer, minimum: 1 }
+        title: { type: string, minLength: 1 }
+        goal: { type: string, minLength: 1, maxLength: 10000 }
+        acceptanceCriteria: { type: string, minLength: 1, maxLength: 10000 }
+        ownerId: { type: [string, 'null'], format: uuid }
+    TaskPullRequestInput:
+      type: object
+      required: [taskRevision, headBranch, title]
+      properties:
+        taskRevision: { type: integer, minimum: 1 }
+        headBranch: { type: string, minLength: 1, maxLength: 255 }
+        title: { type: string, minLength: 1, maxLength: 255 }
+        body: { type: string, maxLength: 60000 }
+    TaskPullRequest:
+      type: object
+      required: [number, url, title, state, headBranch, baseBranch]
+      properties:
+        number: { type: integer, minimum: 1 }
+        url: { type: string, format: uri }
+        title: { type: string }
+        state: { type: string }
+        headBranch: { type: string }
+        baseBranch: { type: string }
+    TaskPage:
+      type: object
+      required: [items, nextOffset, hasMore]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Task' } }
+        nextOffset: { type: [integer, 'null'], minimum: 0 }
+        hasMore: { type: boolean }
+    ProjectMember:
+      type: object
+      required: [id, displayName, email, role]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        email: { type: string, format: email }
+        role: { type: string }
+    TaskContext:
+      type: object
+      required: [task, decisions, threads]
+      properties:
+        task: { $ref: '#/components/schemas/Task' }
+        decisions:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/TaskContextDecision'
+        threads:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/TaskContextThread'
+    TaskContextDecision:
+      type: object
+      required: [id, title, decision, rationale]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        decision: { type: string, maxLength: 10000 }
+        rationale: { type: [string, 'null'], maxLength: 10000 }
+    TaskContextThread:
+      type: object
+      required: [threadId, title, messages]
+      properties:
+        threadId: { type: string, format: uuid }
+        title: { type: string }
+        messages:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [id, body, createdAt]
+            properties:
+              id: { type: string, format: uuid }
+              body: { type: string, maxLength: 2000, description: Truncated to 2000 characters in task context bundles }
+              createdAt: { type: string, format: date-time }
+    SessionLinkInput:
+      type: object
+      required: [sessionId]
+      properties:
+        sessionId: { type: string, minLength: 1, maxLength: 240 }
+        taskId: { type: [string, 'null'], format: uuid }
+    LinkedSession:
+      type: object
+      required: [id, bridgeId, projectId, taskId, sessionId, linkedAt]
+      properties:
+        id: { type: string, format: uuid }
+        bridgeId: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        taskId: { type: [string, 'null'], format: uuid }
+        sessionId: { type: string }
+        linkedAt: { type: string, format: date-time }
+    ArtifactUpload:
+      type: object
+      required: [eventId, artifactType, contentType, contentBase64]
+      properties:
+        eventId: { type: string, format: uuid }
+        artifactType: { type: string, enum: [transcript, diff] }
+        contentType: { type: string, enum: [text/plain, text/markdown, application/json] }
+        contentBase64: { type: string, minLength: 4, maxLength: 6666668, contentEncoding: base64 }
+        sessionId: { type: [string, 'null'], maxLength: 240 }
+        taskId: { type: [string, 'null'], format: uuid }
+    Artifact:
+      type: object
+      required: [id, projectId, taskId, artifactType, contentType, sha256, byteSize, createdAt, duplicate]
+      properties:
+        id: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        taskId: { type: [string, 'null'], format: uuid }
+        artifactType: { type: string, enum: [transcript, diff] }
+        contentType: { type: string }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        byteSize: { type: integer, minimum: 1, maximum: 5000000 }
+        createdAt: { type: string, format: date-time }
+        duplicate: { type: boolean }
+    Task:
+      allOf:
+        - $ref: '#/components/schemas/TaskDraft'
+        - type: object
+          required: [id, projectId, status, revision]
+          properties:
+            id: { type: string, format: uuid }
+            projectId: { type: string, format: uuid }
+            status: { $ref: '#/components/schemas/TaskStatus' }
+            revision: { type: integer, minimum: 1 }
+            createdBy: { type: string, format: uuid }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    ActivityEvent:
+      type: object
+      description: Persisted event. sequence is strictly increasing within its project and never reused.
+      required: [eventId, projectId, sequence, cursor, eventType, occurredAt, payload]
+      properties:
+        eventId: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        sequence: { type: integer, minimum: 1 }
+        cursor: { type: string, description: Opaque project-scoped cursor for this event. }
+        taskId: { type: [string, 'null'], format: uuid }
+        actorId: { type: [string, 'null'], format: uuid }
+        eventType: { type: string }
+        occurredAt: { type: string, format: date-time }
+        payload: { type: object, additionalProperties: true }
+    DiscussionThread:
+      type: object
+      required: [id, projectId, title, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        title: { type: string, maxLength: 200 }
+        createdBy: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+    DiscussionThreadPage:
+      type: object
+      required: [items, nextOffset, hasMore]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DiscussionThread' } }
+        nextOffset: { type: [integer, 'null'], minimum: 0 }
+        hasMore: { type: boolean }
+    DiscussionMessage:
+      type: object
+      required: [id, threadId, authorId, body, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        threadId: { type: string, format: uuid }
+        authorId: { type: string, format: uuid }
+        body: { type: string, maxLength: 10000 }
+        createdAt: { type: string, format: date-time }
+    DiscussionMessagePage:
+      type: object
+      required: [items, nextOffset, hasMore]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DiscussionMessage' } }
+        nextOffset: { type: [integer, 'null'], minimum: 0 }
+        hasMore: { type: boolean }
+    Decision:
+      type: object
+      required: [id, projectId, title, decision, authorId, supersedesId, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        title: { type: string, maxLength: 200 }
+        decision: { type: string, maxLength: 10000 }
+        rationale: { type: [string, 'null'], maxLength: 10000 }
+        authorId: { type: string, format: uuid }
+        supersedesId: { type: [string, 'null'], format: uuid }
+        createdAt: { type: string, format: date-time }
+    DecisionPage:
+      type: object
+      required: [items, nextOffset, hasMore]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Decision' } }
+        nextOffset: { type: [integer, 'null'], minimum: 0 }
+        hasMore: { type: boolean }
+    ActivityAppendReceipt:
+      type: object
+      required: [eventId, sequence, cursor, duplicate]
+      properties:
+        eventId: { type: string, format: uuid }
+        sequence: { type: integer, minimum: 1 }
+        cursor: { type: string, description: Opaque project-scoped cursor for this event. }
+        duplicate: { type: boolean }
+    BridgeEventInput:
+      type: object
+      description: >-
+        Actor identity and project authorization are derived by the server from the authenticated
+        bridge and current membership. eventId must remain stable across retries.
+      required: [eventId, eventType, payload]
+      properties:
+        eventId: { type: string, format: uuid }
+        taskId: { type: [string, 'null'], format: uuid }
+        eventType: { type: string, enum: [agent.progress, agent.question, agent.blocker, repository.change] }
+        payload: { type: object, maxProperties: 100, additionalProperties: true }

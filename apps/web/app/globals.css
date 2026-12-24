@@ -1,0 +1,41 @@
+:root { color: #1d2b27; background: #f4f7f4; font-family: Arial, Helvetica, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+.workspace { max-width: 980px; margin: auto; padding: 28px 28px 20px; }
+header { display: flex; justify-content: space-between; align-items: center; color: #64716b; font-size: 13px; }
+.brand { color: #1d2b27; font-size: 19px; font-weight: 750; text-decoration: none; letter-spacing: -.6px; }
+.hero { padding: 76px 0 36px; max-width: 650px; }
+.eyebrow { color: #52775c; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; }
+h1 { margin: 13px 0; font-size: clamp(38px, 7vw, 62px); line-height: 1.05; letter-spacing: -2.5px; }
+.hero > p:last-child, .signin > p, .welcome p:last-child, .muted { color: #65726c; line-height: 1.6; }
+.panel, .signin { background: #fff; border: 1px solid #e1e9e2; border-radius: 16px; padding: 28px; box-shadow: 0 10px 30px #233e2710; }
+.welcome { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #edf0ed; padding-bottom: 16px; }
+h2 { margin: 5px 0; font-size: 24px; }
+h3 { margin-top: 26px; }
+ul { list-style: none; padding: 0; }
+li { border-top: 1px solid #edf0ed; padding: 12px 0; }
+.team { display: flex; width: 100%; justify-content: space-between; border: 0; background: transparent; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.team span { color: #66746c; font-size: 13px; }
+form { margin-top: 26px; } label { display: block; font-weight: 650; margin-bottom: 9px; }
+.form-row { display: flex; gap: 10px; }
+input { flex: 1; min-width: 0; padding: 12px; border: 1px solid #ccd8cf; border-radius: 8px; font: inherit; }
+textarea, select { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #ccd8cf; border-radius: 8px; font: inherit; margin: 5px 0 12px; }
+.discussion-panel, [aria-label="Project activity"] { margin-top: 22px; border-top: 1px solid #edf0ed; padding-top: 10px; }
+.discussion-messages p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.discussion-messages small, [aria-label="Project activity"] small { color: #68756d; }
+[aria-label="Project activity"] pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; background: #f5f7f5; border-radius: 6px; padding: 10px; }
+button, .button { display: inline-block; padding: 12px 17px; background: #276b42; color: #fff; border: 0; border-radius: 8px; font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.signin { max-width: 480px; }
+.error { color: #a52b29; background: #fff2f0; padding: 10px 12px; border-radius: 7px; }
+.invite-token { overflow-wrap: anywhere; background: #f4f7f4; border-radius: 8px; padding: 12px; line-height: 1.6; }
+.invite-token code { display: inline-block; margin-top: 8px; }
+.github-panel { margin-top: 28px; border-top: 1px solid #edf0ed; padding-top: 18px; }
+.github-panel > button { margin: 0 8px 12px 0; }
+.secondary-button { background: #e9f1eb; color: #245436; }
+.repository-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.repository-list small { display: block; color: #68756d; margin-top: 5px; }
+.connected { color: #276b42; background: #eef8f0; padding: 10px 12px; border-radius: 7px; }
+.status, footer { color: #68756d; font-size: 13px; }
+footer { padding: 30px 0 0; }
+@media (max-width: 600px) { .workspace { padding: 20px 16px; } .hero { padding-top: 52px; } .panel, .signin { padding: 20px; } .form-row { flex-direction: column; } }

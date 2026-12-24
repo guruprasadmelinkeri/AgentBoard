@@ -1,0 +1,42 @@
+{
+  "name": "agentboard-vscode",
+  "displayName": "AgentBoard",
+  "description": "Review and approve AgentBoard tasks from VS Code.",
+  "version": "0.1.0",
+  "publisher": "agentboard",
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./dist/src/extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "agentboard.configureBridge", "title": "AgentBoard: Configure Bridge" },
+      { "command": "agentboard.showStatus", "title": "AgentBoard: Show Connection Status" },
+      { "command": "agentboard.reviewTasks", "title": "AgentBoard: Review Tasks" },
+      { "command": "agentboard.approveTask", "title": "AgentBoard: Approve and Start Task" },
+      { "command": "agentboard.linkSession", "title": "AgentBoard: Link Codex Session" },
+      { "command": "agentboard.unlinkSession", "title": "AgentBoard: Unlink Codex Session" },
+      { "command": "agentboard.publishTaskBranch", "title": "AgentBoard: Review and Publish Task Branch" },
+      { "command": "agentboard.unlinkBridge", "title": "AgentBoard: Unlink Bridge and Stop Repository Sharing" }
+    ],
+    "configuration": {
+      "title": "AgentBoard",
+      "properties": {
+        "agentboard.apiBaseUrl": { "type": "string", "default": "http://localhost:8000/api/v1", "description": "Fallback API URL used before pairing JSON is stored." }
+      }
+    }
+  },
+  "scripts": {
+    "build:bridge": "npm run build --prefix ../local-bridge",
+    "build": "npm run build:bridge && tsc -p tsconfig.json",
+    "typecheck": "npm run build:bridge && tsc --noEmit -p tsconfig.json",
+    "test": "npm run build && node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@agentboard/local-bridge": "file:../local-bridge"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.0"
+  }
+}

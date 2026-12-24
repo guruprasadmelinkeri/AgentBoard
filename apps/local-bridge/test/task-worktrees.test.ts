@@ -141,3 +141,38 @@ test("publish confirmation expires when an untracked file changes after review",
     await rm(fixture.directory, { recursive: true, force: true });
   }
 });
+
+test("same-owner task revision bumps resume a worktree but do not revive stale publish confirmations", async () => {
+  const fixture = await gitFixture();
+  const firstRevision = { ...taskA, revision: 1 };
+  const retryRevision = { ...taskA, revision: 3 };
+  try {
+    const original = await fixture.manager.ensureTaskWorktree(firstRevision);
+    await writeFile(join(original.root, "retry.txt"), "retry work\n");
+    const resumed = await fixture.manager.ensureTaskWorktree(retryRevision);
+    assert.equal(resumed.root, original.root);
+    assert.equal(resumed.resumed, true);
+    assert.equal(resumed.revision, 3);
+    await assert.rejects(
+      fixture.manager.ensureTaskWorktree({ ...taskA, revision: 2 }),
+      /stale or belongs to a different owner\/project/,
+    );
+    await assert.rejects(
+      fixture.manager.ensureTaskWorktree({
+        ...retryRevision,
+        ownerId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      }),
+      /not owned by this bridge member/,
+    );
+
+    const preparation = await fixture.manager.preparePublish(retryRevision);
+    await assert.rejects(
+      fixture.manager.confirmPublish(firstRevision, preparation.confirmationToken),
+      /does not match this task revision/,
+    );
+    const published = await fixture.manager.confirmPublish(retryRevision, preparation.confirmationToken);
+    assert.equal(published.branch, `agentboard/task-${taskA.id}`);
+  } finally {
+    await rm(fixture.directory, { recursive: true, force: true });
+  }
+});

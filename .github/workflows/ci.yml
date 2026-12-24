@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: agentboard_test
+          POSTGRES_USER: agentboard_test
+          POSTGRES_PASSWORD: agentboard_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agentboard_test -d agentboard_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://agentboard_test:agentboard_test@localhost:5432/agentboard_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e "apps/api[dev]"
+      - name: Apply PostgreSQL migrations
+        working-directory: apps/api
+        run: python -m alembic upgrade head
+      - run: python -m ruff check apps/api
+      - run: python -m pytest apps/api/tests
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck:web
+      - run: npm run build:web
