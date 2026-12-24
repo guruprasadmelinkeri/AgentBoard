@@ -219,6 +219,7 @@ async def test_bridge_only_offers_owned_awaiting_approval_tasks():
         offers = await routes.bridge_task_offers(paired.id, session, f"Bearer {paired.credential}")
         assert len(offers) == 1
         assert offers[0].title == "Offer me" and offers[0].revision == 4
+        assert offers[0].ownerId == owner.id
         state = await routes.bridge_task_state(
             paired.id, running_task.id, session, f"Bearer {paired.credential}"
         )

@@ -1,7 +1,7 @@
 # Work Snapshot
 
 **Checkpoint:** 2026-12-24  
-**State:** Paused at the user's request. Feature implementation is complete through Modules 1–11. Module 12 automated validation is complete; live deployment/pilot checks remain.
+**State:** Resumed at 2026-12-24 11:09 UTC. Work must pause at 11:39 UTC. Feature implementation is complete through Modules 1–11; final review and integrated validation remain.
 
 ## Completed
 
@@ -25,10 +25,12 @@
 - Configure and run against live PostgreSQL/Supabase, OIDC, GitHub App, Vercel, Render, and Supabase Storage.
 - Exercise browser collaboration and a real Codex app-server session; Codex app-server remains experimental.
 - Complete a paid-pilot style end-to-end journey and operational review. Edits made and reverted while VS Code is stopped cannot be reconstructed.
+- **P1 found by final review and fixed:** bridge task offers now require/serialize `ownerId`; OpenAPI and the local protocol agree, and the bridge route regression checks the owner. `tests/test_bridges.py` passes (3); independent final re-review found no remaining task-offer/approval blocker.
 - Complete final read-only review of the transcript-capacity warning fix. No hosted provider or deployment smoke checks have run.
-- Local commits `f81ed01` and `23d0e1d` checkpoint the bridge slice and the rest of the MVP/deployment guides. No remote push or deployment has occurred.
+- Commits `f81ed01`, `23d0e1d`, and `83ed8a3` are pushed to `origin/main`. No services have been deployed.
 
 ## Resume From Here
 
-1. Re-run the final read-only review on the transcript queue capacity warning fix.
-2. When ready, configure Supabase, Render, Vercel, OIDC, and GitHub using [`docs/deployment.md`](docs/deployment.md) and [`docs/supabase.md`](docs/supabase.md); no provider setup or deployment has been performed.
+1. Re-run the final read-only review on the transcript queue capacity warning fix and resolve any concrete finding.
+2. Run any additional local integration checks that fit the available environment.
+3. Live provider setup and deployment still need user-controlled credentials, domains, and target projects; no deployment is authorized by this resume request.

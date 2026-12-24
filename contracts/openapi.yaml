@@ -729,10 +729,11 @@ paths:
                 type: array
                 items:
                   type: object
-                  required: [id, projectId, title, goal, acceptanceCriteria, status, revision, decisions, threads]
+                  required: [id, projectId, ownerId, title, goal, acceptanceCriteria, status, revision, decisions, threads]
                   properties:
                     id: { type: string, format: uuid }
                     projectId: { type: string, format: uuid }
+                    ownerId: { type: string, format: uuid }
                     title: { type: string }
                     goal: { type: string }
                     acceptanceCriteria: { type: string }

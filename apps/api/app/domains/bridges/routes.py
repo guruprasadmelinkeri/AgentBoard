@@ -97,6 +97,7 @@ class ThreadContext(BaseModel):
 class TaskOffer(BaseModel):
     id: UUID
     projectId: UUID
+    ownerId: UUID
     title: str
     goal: str
     acceptanceCriteria: str
@@ -286,6 +287,7 @@ async def bridge_task_offers(
             TaskOffer(
                 id=task.id,
                 projectId=task.project_id,
+                ownerId=task.owner_id,
                 title=task.title,
                 goal=task.goal,
                 acceptanceCriteria=task.acceptance_criteria,

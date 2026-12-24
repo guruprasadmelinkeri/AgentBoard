@@ -47,6 +47,7 @@ export interface ActivityAck {
 export interface TaskOffer {
   id: string;
   projectId: string;
+  ownerId: string;
   title: string;
   goal: string;
   acceptanceCriteria: string;
