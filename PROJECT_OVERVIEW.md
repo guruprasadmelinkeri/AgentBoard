@@ -30,7 +30,7 @@ Install web dependencies with `npm install`; use `npm run dev:web`, `npm run typ
 
 ## Remaining Validation and Limits
 
-Automated checks currently pass: API (29 tests), local bridge (16 tests), VS Code extension (3 test files), web typecheck/build, Ruff, OpenAPI YAML parsing, and offline Alembic SQL through `0009_artifacts`. Live PostgreSQL, OIDC/GitHub provider round trips, browser collaboration, Supabase S3 credentials, and a real Codex app-server session have not been exercised in this environment. Codex app-server remains experimental. Edits made and reverted while the extension is stopped cannot be reconstructed. Fine-grained transcript permissions, phone approval, AI brainstorming, and automatic agent-to-agent execution are deferred.
+Automated checks currently pass: API (30 tests), local bridge (16 tests), VS Code extension (3 test files), web typecheck/build, Ruff, OpenAPI YAML parsing, and offline Alembic SQL through `0009_artifacts`. Live PostgreSQL, OIDC/GitHub provider round trips, browser collaboration, Supabase S3 credentials, and a real Codex app-server session have not been exercised in this environment. Codex app-server remains experimental. Edits made and reverted while the extension is stopped cannot be reconstructed. Fine-grained transcript permissions, phone approval, AI brainstorming, and automatic agent-to-agent execution are deferred.
 
 ## Deployment Guides
 
