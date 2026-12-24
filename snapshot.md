@@ -25,10 +25,10 @@
 - Configure and run against live PostgreSQL/Supabase, OIDC, GitHub App, Vercel, Render, and Supabase Storage.
 - Exercise browser collaboration and a real Codex app-server session; Codex app-server remains experimental.
 - Complete a paid-pilot style end-to-end journey and operational review. Edits made and reverted while VS Code is stopped cannot be reconstructed.
-- Finish local commits for the current complete checkpoint. Commit `f81ed01` already records the reviewed local bridge observer/worktree slice. No remote push or deployment has occurred.
+- Complete final read-only review of the transcript-capacity warning fix. No hosted provider or deployment smoke checks have run.
+- Local commits `f81ed01` and `23d0e1d` checkpoint the bridge slice and the rest of the MVP/deployment guides. No remote push or deployment has occurred.
 
 ## Resume From Here
 
 1. Re-run the final read-only review on the transcript queue capacity warning fix.
-2. Commit the remaining implementation, Supabase compatibility, and deployment documentation as a local checkpoint.
-3. Follow [`docs/deployment.md`](docs/deployment.md) and [`docs/supabase.md`](docs/supabase.md) when the user is ready to configure providers; do not deploy without explicit instruction.
+2. When ready, configure Supabase, Render, Vercel, OIDC, and GitHub using [`docs/deployment.md`](docs/deployment.md) and [`docs/supabase.md`](docs/supabase.md); no provider setup or deployment has been performed.
